@@ -58,6 +58,16 @@
 		mmc1 = &sdhci;
 	};
 
+	/* using gpio charger to be wakeup source */
+	charger_wakeup: gpio-wakeup-src {
+		compatible = "gpio-charger";
+		charger-type = "mains";
+		gpios = <&gpio0 RK_PB6 GPIO_ACTIVE_LOW>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&gpio_wakeup_pin>;
+		wakeup-source;
+	};
+
 	backlight: backlight {
 		compatible = "pwm-backlight";
 		pwms = <&pwm0_2ch_0 0 25000 0>;
@@ -557,6 +567,7 @@
 	clock_in_out = "output";
 	phy-handle = <&rgmii_phy0>;
 	phy-mode = "rgmii-rxid";
+	phy-supply = <&vcc_3v3_s0>;
 
 	label = "eth0";
 
@@ -566,7 +577,13 @@
 		     &eth0m0_tx_bus2
 		     &eth0m0_rx_bus2
 		     &eth0m0_rgmii_clk
-		     &eth0m0_rgmii_bus>;
+		     &eth0m0_rgmii_bus
+		     &gmac0_rst>;
+
+	/* Reset time is 20ms, 100ms for yt8521 */
+	snps,reset-active-low;
+	snps,reset-delays-us = <20000 20000 100000>;
+	snps,reset-gpio = <&gpio0 RK_PC2 GPIO_ACTIVE_LOW>;
 
 	tx_delay = <0x1b>;
 	/* rx_delay = <0x3f>; */
@@ -579,6 +596,7 @@
 	clock_in_out = "output";
 	phy-handle = <&rgmii_phy1>;
 	phy-mode = "rgmii-rxid";
+	phy-supply = <&vcc_3v3_s0>;
 
 	label = "eth1";
 
@@ -589,6 +607,11 @@
 		     &eth1m0_rx_bus2
 		     &eth1m0_rgmii_clk
 		     &eth1m0_rgmii_bus>;
+
+	/* Reset time is 20ms, 100ms for yt8521 */
+	snps,reset-active-low;
+	snps,reset-delays-us = <20000 20000 100000>;
+	snps,reset-gpio = <&gpio0 RK_PC5 GPIO_ACTIVE_LOW>;
 
 	tx_delay = <0x1a>;
 	/* rx_delay = <0x3f>; */
@@ -836,11 +859,7 @@
 		interrupt-parent = <&gpio0>;
 		interrupts = <RK_PC6 IRQ_TYPE_LEVEL_LOW>;
 		pinctrl-names = "default";
-		pinctrl-0 = <&gmac0_rst &gmac0_int>;
-		/* Reset time is 20ms, 100ms for yt8521 */
-		reset-assert-us = <20000>;
-		reset-deassert-us = <100000>;
-		reset-gpios = <&gpio0 RK_PC2 GPIO_ACTIVE_LOW>;
+		pinctrl-0 = <&gmac0_int>;
 
 		/*
 		 * RJ45 HR911130A LEDs: green = LED1 (link),
@@ -859,11 +878,7 @@
 		interrupt-parent = <&gpio0>;
 		interrupts = <RK_PC7 IRQ_TYPE_LEVEL_LOW>;
 		pinctrl-names = "default";
-		pinctrl-0 = <&gmac1_rst &gmac1_int>;
-		/* Reset time is 20ms, 100ms for yt8521 */
-		reset-assert-us = <20000>;
-		reset-deassert-us = <100000>;
-		reset-gpios = <&gpio0 RK_PC5 GPIO_ACTIVE_LOW>;
+		pinctrl-0 = <&gmac1_int>;
 
 		/*
 		 * RJ45 HR911130A LEDs: green = LED1 (link),
@@ -1038,6 +1053,12 @@
 					<4 RK_PB5 RK_FUNC_GPIO &pcfg_pull_none>;
 		};
 	};
+
+	wakeup {
+		gpio_wakeup_pin: gpio-wakeup-pin {
+			rockchip,pins = <0 RK_PB6 RK_FUNC_GPIO &pcfg_pull_up>;
+		};
+	};
 };
 
 /* PCIE M.2 KEY E */
@@ -1057,6 +1078,10 @@
 &pwm1_6ch_0 {
 	status = "okay";
 	pinctrl-0 = <&pwm1m0_ch0>;
+};
+
+&pwm1m0_ch0 {
+	rockchip,pins = <0 RK_PB4 12 &pcfg_pull_up>;
 };
 
 /* io: 3v3, to 40p con */
@@ -1285,9 +1310,18 @@
 	status = "okay";
 	rockchip,sleep-debug-en = <1>;
 
-	rockchip,sleep-io-ret-config = <
+	rockchip,sleep-mode-config = <
 		(0
-		| RKPM_VCCIO3_RET_EN
+		| RKPM_SLP_ARMOFF_LOGOFF
+		| RKPM_SLP_PMU_PMUALIVE_32K
+		| RKPM_SLP_PMU_DIS_OSC
+		| RKPM_SLP_PMIC_LP
+		)
+	>;
+
+	rockchip,wakeup-config = <
+		(0
+		| RKPM_GPIO_WKUP_EN
 		)
 	>;
 
